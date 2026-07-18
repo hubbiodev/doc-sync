@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, closeSync, openSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -84,16 +84,29 @@ function runMain({ repo, env: envOverrides }) {
     ...envOverrides,
   };
 
-  const result = spawnSync(process.execPath, [mainJsPath], {
-    cwd: repo,
-    env,
-    encoding: 'utf8',
-    timeout: 15000,
+  // Async spawn, not spawnSync: the fake doc-sync server lives in THIS test
+  // process, so the parent's event loop must stay free to answer the child's
+  // HTTP requests. A synchronous spawn would deadlock (child waits on the
+  // server; server waits on the blocked parent) until timeouts fire.
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [mainJsPath], { cwd: repo, env });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => (stdout += d));
+    child.stderr.on('data', (d) => (stderr += d));
+    const killer = setTimeout(() => child.kill('SIGKILL'), 15000);
+    child.on('error', (err) => {
+      clearTimeout(killer);
+      rmSync(runDir, { recursive: true, force: true });
+      reject(err);
+    });
+    child.on('close', (status) => {
+      clearTimeout(killer);
+      const outputs = readOutputs(outputFile);
+      rmSync(runDir, { recursive: true, force: true });
+      resolve({ status, stdout, stderr, outputs });
+    });
   });
-
-  const outputs = readOutputs(outputFile);
-  rmSync(runDir, { recursive: true, force: true });
-  return { ...result, outputs };
 }
 
 function baseInputEnv({ endpoint, sha, overrides = {} }) {
@@ -130,7 +143,7 @@ test('main.js: full validate-then-submit happy path', async () => {
     };
   });
   try {
-    const { status, stdout, stderr, outputs } = runMain({
+    const { status, stdout, stderr, outputs } = await runMain({
       repo,
       env: baseInputEnv({ endpoint: server.url, sha }),
     });
@@ -154,7 +167,7 @@ test('main.js: incremental no-change -> result=skipped, exit 0, zero network cal
   const { repo, sha } = buildWorkspace();
   const server = await createFakeServer(() => ({ status: 500, body: { error: 'should never be called' } }));
   try {
-    const { status, outputs } = runMain({
+    const { status, outputs } = await runMain({
       repo,
       env: baseInputEnv({
         endpoint: server.url,
@@ -176,7 +189,7 @@ test('main.js: on-no-change=fail -> exit 1', async () => {
   const { repo, sha } = buildWorkspace();
   const server = await createFakeServer(() => ({ status: 500, body: { error: 'should never be called' } }));
   try {
-    const { status } = runMain({
+    const { status } = await runMain({
       repo,
       env: baseInputEnv({
         endpoint: server.url,
@@ -196,7 +209,7 @@ test('main.js: bad token -> exit 1, raw token never appears outside the mask lin
   const { repo, sha } = buildWorkspace();
   const server = await createFakeServer(() => ({ status: 403, body: { error: 'Forbidden', requestId: 'req-x' } }));
   try {
-    const { status, stdout, stderr } = runMain({
+    const { status, stdout, stderr } = await runMain({
       repo,
       env: baseInputEnv({ endpoint: server.url, sha }),
     });
@@ -229,7 +242,7 @@ test('main.js: server-side validation valid=false -> exit 1 mentioning the per-f
     // main.js writes its ::error:: annotation to stdout (never stderr) — see
     // the `process.stdout.write('::error::...')` catch handler at the
     // bottom of src/main.js.
-    const { status, stdout } = runMain({
+    const { status, stdout } = await runMain({
       repo,
       env: baseInputEnv({ endpoint: server.url, sha }),
     });
@@ -256,7 +269,7 @@ test('main.js: submit counts.failed > 0 -> exit 1, but outputs are still written
     };
   });
   try {
-    const { status, outputs } = runMain({
+    const { status, outputs } = await runMain({
       repo,
       env: baseInputEnv({ endpoint: server.url, sha }),
     });
