@@ -105,5 +105,5 @@ outputs:
       GITHUB_ACTION_REF/GITHUB_ACTION_REPOSITORY), empty when absent.
 
 runs:
-  using: 'node20'
+  using: 'node24'
   main: 'src/main.js'
