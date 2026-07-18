@@ -27,7 +27,14 @@ Two kinds of git tags are published, per [Releasing](releasing.md):
 
 ## Node runtime
 
-The Action runs on `node20` (`action.yml`: `runs.using: node20`). It ships zero runtime dependencies — no `npm install` step is needed or possible for consumers; everything required is present in the tagged tree.
+The Action runs on `node24` (`action.yml`: `runs.using: node24`) as of `v1.0.1`. It ships zero runtime dependencies — no `npm install` step is needed or possible for consumers; everything required is present in the tagged tree.
+
+| Action version | GitHub Actions runtime |
+|---|---|
+| `v1.0.0` | `node20` |
+| `v1.0.1` and later `1.x` | `node24` |
+
+`v1.0.0` remains available and immutable but is not the recommended version; `v1` resolves to the current Node 24 release.
 
 ## Compatibility matrix
 

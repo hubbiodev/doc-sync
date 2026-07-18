@@ -47,7 +47,7 @@ This is the release checklist, stated as policy. Follow it exactly for every rel
 
 ## Marketplace publication
 
-**Not applicable while the repository is private.** GitHub Marketplace listings require a public repository. See [Distribution status](distribution-status.md) for the gated decision to go public, which is a prerequisite this checklist does not itself trigger.
+**Deliberately not performed.** The repository is public, which makes a Marketplace listing possible, but publication is a separate owner-gated decision this checklist does not trigger. Do not publish releases to the Marketplace as part of this process. See [Distribution status](distribution-status.md).
 
 ## See also
 

@@ -51,4 +51,4 @@ Control flow: mask token → parse config → derive context → discover (full)
 
 ## Provider posture
 
-Today, `hubbiodev/doc-sync` ships as a GitHub Action (`action.yml` → `runs: node20`). The repository is organized as a capability-oriented integration point rather than a GitHub-only tool: the manifest schema (`schemas/manifest.schema.json`), the discovery/manifest/transport modules, and the documentation set are provider-agnostic in shape. Additional CI providers, tooling, or schema consumers can be added under this same repository in the future without renaming it or changing the manifest contract producers rely on.
+Today, `hubbiodev/doc-sync` ships as a GitHub Action (`action.yml` → `runs: node24`). The repository is organized as a capability-oriented integration point rather than a GitHub-only tool: the manifest schema (`schemas/manifest.schema.json`), the discovery/manifest/transport modules, and the documentation set are provider-agnostic in shape. Additional CI providers, tooling, or schema consumers can be added under this same repository in the future without renaming it or changing the manifest contract producers rely on.
