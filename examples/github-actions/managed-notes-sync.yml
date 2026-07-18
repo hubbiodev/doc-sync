@@ -1,0 +1,43 @@
+name: Managed documentation sync
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Incremental mode diffs against a base revision, so the job needs
+          # real history rather than the default shallow (depth-1) checkout.
+          fetch-depth: 0
+
+      - name: Sync managed documentation
+        id: doc-sync
+        uses: hubbiodev/doc-sync@v1
+        with:
+          endpoint: ${{ vars.HUBBIO_DOC_SYNC_ENDPOINT }}
+          binding-id: ${{ vars.HUBBIO_DOC_SYNC_BINDING_ID }}
+          token: ${{ secrets.DOC_SYNC_SECRET }}
+          mode: full
+          path-scope: docs/
+          include: |
+            **/*.md
+
+      - name: Report sync result
+        run: |
+          echo "result: ${{ steps.doc-sync.outputs.result }}"
+          echo "run-id: ${{ steps.doc-sync.outputs.run-id }}"
+          echo "created: ${{ steps.doc-sync.outputs.created }}"
+          echo "updated: ${{ steps.doc-sync.outputs.updated }}"
+          echo "unchanged: ${{ steps.doc-sync.outputs.unchanged }}"
+          echo "archived: ${{ steps.doc-sync.outputs.archived }}"
+          echo "failed: ${{ steps.doc-sync.outputs.failed }}"
