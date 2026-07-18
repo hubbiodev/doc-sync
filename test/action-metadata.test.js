@@ -49,9 +49,21 @@ test('action.yml: name is exactly "Hubbio Managed Notes Sync"', () => {
   assert.equal(actionYml.name, 'Hubbio Managed Notes Sync');
 });
 
-test('action.yml: runs on node20 with main src/main.js', () => {
-  assert.equal(actionYml.runs.using, 'node20');
+test('action.yml: runs on node24 with main src/main.js', () => {
+  assert.equal(actionYml.runs.using, 'node24');
   assert.equal(actionYml.runs.main, 'src/main.js');
+});
+
+test('release consistency: package version is 1.0.1 and engines require node >= 24', () => {
+  assert.equal(pkg.version, '1.0.1');
+  assert.equal(pkg.engines.node, '>=24');
+});
+
+test('release consistency: CI workflow tests on the same Node major the Action runtime declares', () => {
+  const ci = parse(readFileSync(path.join(repoRoot, '.github/workflows/ci.yml'), 'utf8'));
+  const setupNode = ci.jobs.test.steps.find((s) => s.uses && s.uses.startsWith('actions/setup-node'));
+  assert.equal(String(setupNode.with['node-version']), '24');
+  assert.equal(actionYml.runs.using, 'node24');
 });
 
 test('action.yml: branding is present', () => {
