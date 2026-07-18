@@ -4,6 +4,19 @@ All notable changes to `hubbiodev/doc-sync` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.0.1 - 2026-07-18
+
+Node.js 24 runtime patch. No Action interface, manifest, schema, limit, or behavior changes.
+
+### Changed
+
+- Action runtime moved from `node20` to `node24` (`action.yml`: `runs.using: node24`).
+- `package.json` `engines.node` raised from `>=20` to `>=24`.
+- CI (`.github/workflows/ci.yml`) now installs and tests on Node 24.
+- Release-consistency tests added: `action.yml` runtime, package version, `engines.node`, and the CI Node major are asserted to agree.
+
+Inputs, outputs, default validation mode, manifest schema (v1), routes, header names, idempotency semantics, limits, discovery, rename/delete behavior, glob semantics, and token redaction are all unchanged from 1.0.0. Consumers pinned to `v1.0.0` keep the Node 20 runtime; `v1` now resolves to this release.
+
 ## 1.0.0 - 2026-07-17
 
 Initial release.
@@ -23,4 +36,4 @@ Initial release.
 - Example workflow at `examples/github-actions/managed-notes-sync.yml` and a documented manifest schema at `schemas/manifest.schema.json`.
 - Full documentation set under `docs/`.
 
-[Unreleased]: https://github.com/hubbiodev/doc-sync/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/hubbiodev/doc-sync/compare/v1.0.1...HEAD

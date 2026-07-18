@@ -1,30 +1,31 @@
 # Distribution status
 
-## Current status: private, controlled validation
+## Current status: public
 
-`hubbiodev/doc-sync` is currently a **private** repository in the `hubbiodev` GitHub organization. It is in a controlled-validation phase: the Action is functional and documented, but distribution is intentionally limited while it's exercised against real bindings.
+`hubbiodev/doc-sync` is a **public** repository in the `hubbiodev` GitHub organization. The repository owners made it public (a deliberate, gated decision taken after the 1.0.0 controlled-validation phase) so that consumers in any organization can reference the Action directly.
 
 ## Who can consume it today
 
-GitHub Actions permits consuming a **private** Action only:
+Any GitHub repository, in any organization, can reference the Action:
 
-- from **another repository in the same organization** (`hubbiodev`), subject to that repository's own "Actions access" setting (an organization can restrict which repositories may use its private Actions/workflows, or allow all repositories in the org), or
-- from a repository in the **same enterprise**, where an enterprise-level sharing arrangement is configured.
+```yaml
+uses: hubbiodev/doc-sync@v1.0.1   # immutable pin (recommended for production)
+uses: hubbiodev/doc-sync@v1       # floating major (tracks the latest 1.x release)
+```
 
-**Cross-organization private consumption is not possible without an enterprise-level arrangement.** A repository outside `hubbiodev` — and outside any enterprise `hubbiodev` participates in — cannot reference `hubbiodev/doc-sync@v1` at all while the repository is private, regardless of any other permission granted. This is a GitHub platform constraint, not a configuration choice made by this project.
+No organization membership, enterprise sharing arrangement, or Actions-access configuration is required — public Actions are universally resolvable. Action metadata (`action.yml`) and tagged trees are retrievable without authentication.
 
-If you're outside `hubbiodev` and want to consume this Action, it isn't available to you yet under the current status — see below for what changes that.
+Consumption still requires consumer-supplied configuration: an `endpoint`, a `binding-id`, and a `token` issued by the doc-sync API operator. The public repository contains no credentials, private hostnames, or environment-specific values.
 
-## What public release would entail
+## History
 
-Making the repository public is a **deliberate, gated decision**, not an automatic outcome of reaching version 1.0.0. The technical preconditions are already met:
+Until 2026-07-18 the repository was **private, in controlled validation**: distribution was intentionally limited while the Action was exercised against real bindings. During that phase, cross-organization consumption was impossible (GitHub permits private-Action sharing only within the same organization or enterprise). The visibility change removed that constraint; no enterprise or cross-organization private-sharing dependency remains.
 
-- **License**: [MIT](../LICENSE) is already in place.
-- **No secrets or private endpoints in the tree**: the repository contains no hardcoded credentials, tokens, internal hostnames, or environment-specific URLs — `endpoint`/`binding-id`/`token` are all consumer-supplied inputs.
+## Marketplace
 
-What remains before a public release is a **documentation and publication review** — confirming the public-facing docs, examples, and repository metadata are accurate and ready for an external audience — followed by the actual visibility change and (optionally) a GitHub Marketplace listing. Both are explicit actions taken by the repository's owners, not side effects of this documentation set or of any code change.
+The Action is **not published to the GitHub Marketplace**. A Marketplace listing is a separate, optional, owner-gated step — being public is a prerequisite for it, not a trigger. The Action is fully consumable without a listing.
 
 ## See also
 
-- [Versioning and compatibility](versioning-and-compatibility.md) — tagging policy once released.
-- [Releasing](releasing.md) — the release checklist (Marketplace publication is explicitly out of scope while the repository is private).
+- [Versioning and compatibility](versioning-and-compatibility.md) — tagging policy and the immutable/floating tag distinction.
+- [Releasing](releasing.md) — the release checklist (Marketplace publication remains explicitly out of scope).

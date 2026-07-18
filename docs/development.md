@@ -3,7 +3,7 @@
 ## Repository layout
 
 ```
-action.yml                                 # Action metadata: inputs, outputs, node20 entrypoint
+action.yml                                 # Action metadata: inputs, outputs, node24 entrypoint
 package.json / package-lock.json           # version source of truth, dev-only dependency, npm test script
 src/
   main.js         # entrypoint/orchestrator — masks token, wires the modules below together
@@ -43,7 +43,7 @@ npm ci
 npm test
 ```
 
-`npm test` runs `node --test test/*.test.js` (Node's built-in test runner — no external test framework). CI (`.github/workflows/ci.yml`) runs the same two commands on `pull_request` and on `push` to `main`, using `actions/checkout@v4` and `actions/setup-node@v4` pinned to Node 20, in a single job named `test`.
+`npm test` runs `node --test test/*.test.js` (Node's built-in test runner — no external test framework). CI (`.github/workflows/ci.yml`) runs the same two commands on `pull_request` and on `push` to `main`, using `actions/checkout@v4` and `actions/setup-node@v4` pinned to Node 24, in a single job named `test`.
 
 ## Module contracts overview
 
