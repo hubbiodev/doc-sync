@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hubbiodev/doc-sync/schemas/manifest.schema.json",
+  "title": "Hubbio doc-sync CI manifest (schema v1)",
+  "description": "Documentation + test fixture for the deployed doc-sync manifest schema (server-contract-addendum.md), not runtime-loaded by the action. The deployed server treats this schema strictly: unknown keys anywhere in the document are rejected with HTTP 400. There is no integration-metadata field in this schema — integration identity (name/version) travels only in the User-Agent request header, never in the manifest body.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "idempotencyKey", "source", "revision", "mode", "files"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "JSON number 1, NOT the string \"1\". Fixed for this schema version."
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "description": "Client-computed replay key. Producer algorithm (this repo's decision, not a server requirement beyond the charset/length): sha256hex(bindingId + '\\0' + JSON.stringify(manifest-without-this-key)), yielding 64 lowercase hex characters. Deterministic per logical manifest, so retries and re-submits of an unchanged manifest are safe to replay. Server derives runId = sha256(orgId + '\\0' + idempotencyKey); re-POSTing a COMPLETED run's key returns the recorded result with replayed:true and no reprocessing."
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["adapterId", "repo", "ref"],
+      "description": "Identifies the producer and the binding scope being reconciled.",
+      "properties": {
+        "adapterId": {
+          "const": "ci-manifest",
+          "description": "Literal — the only value the server currently accepts for CI-originated manifests."
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "owner/name. Must equal the binding's configured repo or the server returns 403 with reason \"repo-mismatch\"."
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Must equal the binding's configured ref or the server returns 403 with reason \"ref-mismatch\". The deployed convention stores a SHORT ref name (e.g. \"main\"), not the full \"refs/heads/main\" form — producers strip the refs/heads/ or refs/tags/ prefix before sending."
+        },
+        "pathScope": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional; must satisfy the same safe-path rule as file paths (see $defs/path). The server tolerates a missing trailing slash and appends one before comparing against the binding's stored scope, so producers may omit it."
+        }
+      }
+    },
+    "revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "at"],
+      "description": "The commit this manifest represents.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,64}$",
+          "description": "Typically the commit SHA."
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO 8601 timestamp WITH a timezone offset (server validates via z.iso.datetime({offset:true})); bare local times without an offset/Z are rejected."
+        }
+      }
+    },
+    "mode": {
+      "enum": ["full", "incremental"],
+      "description": "full: this manifest is the complete, currently-active corpus under path-scope — every included file is sent as an upsert (even unchanged ones, which the server short-circuits cheaply), and absence from the manifest IS the deletion signal (the server archives in-scope active sources not listed). Delete entries are never valid in full mode. incremental: only changed entries are sent; omission leaves a file untouched, so deletions must be explicit action:\"delete\" entries."
+    },
+    "files": {
+      "type": "array",
+      "maxItems": 16,
+      "description": "Duplicate `path` values anywhere in this array — across upsert and delete entries alike — cause the server to reject the WHOLE manifest with HTTP 400, not just the offending entry.",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/upsertEntry" },
+          { "$ref": "#/$defs/deleteEntry" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*$",
+      "maxLength": 300,
+      "description": "Repo-relative POSIX path. Must start with an alphanumeric character and contain only letters, digits, '.', '_', '/', '-' thereafter. The server additionally rejects any path containing a \"//\" empty segment or a \"..\" segment; those constraints are not expressible in a single regex and are documented here rather than encoded in `pattern`. The server also enforces per-binding authorization out of band: every path/renamedFrom must fall within the binding's pathScope AND be present in the binding's allowedPaths, or the whole request is rejected with 403 (reason one of repo-mismatch, ref-mismatch, path-scope-mismatch, path-outside-scope, path-not-allowlisted)."
+    },
+    "upsertEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "action", "contentHash", "content"],
+      "description": "Create or update the file at `path` with `content`.",
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "action": { "const": "upsert" },
+        "contentHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "sha256(content, 'utf8'), lowercase hex, 64 characters. Hashed over the exact string placed in `content` — no newline normalization."
+        },
+        "content": {
+          "type": "string",
+          "description": "Raw UTF-8 file content. Server-enforced per-entry limit: Buffer.byteLength(content, 'utf8') <= 262144 (256 KiB)."
+        },
+        "renamedFrom": {
+          "$ref": "#/$defs/path",
+          "description": "Optional. Set when this upsert represents the destination of an in-scope rename; the corresponding source path must appear elsewhere in `files` as a delete entry. Currently functionally inert server-side (metadata only), but must still satisfy the path rule and per-binding authorization like any other path."
+        }
+      }
+    },
+    "deleteEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "action"],
+      "description": "Archive the file at `path`. contentHash/content are NOT permitted on a delete entry.",
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "action": { "const": "delete" },
+        "renamedFrom": {
+          "$ref": "#/$defs/path",
+          "description": "Optional per schema, but this producer never sets it on a delete entry — a rename's source is represented purely as {path, action:\"delete\"}, and renamedFrom is only ever populated on the corresponding destination upsert entry."
+        }
+      }
+    }
+  }
+}

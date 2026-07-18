@@ -1,0 +1,21 @@
+{
+  "name": "@hubbiodev/doc-sync",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GitHub Action that discovers, validates, and submits managed documentation to the Hubbio doc-sync API.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "github:hubbiodev/doc-sync"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "yaml": "^2.4.5"
+  }
+}

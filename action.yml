@@ -1,0 +1,109 @@
+name: 'Hubbio Managed Notes Sync'
+description: 'Discover, validate, and submit managed documentation to the Hubbio doc-sync API for a bound repository.'
+author: 'Hubbio'
+
+branding:
+  icon: 'book-open'
+  color: 'purple'
+
+inputs:
+  endpoint:
+    description: >-
+      Base URL of the doc-sync API (origin plus an optional base path; do not
+      include the trailing /api/... route). HTTPS is required except for
+      localhost/127.0.0.1 during local testing.
+    required: true
+  binding-id:
+    description: >-
+      The 64-character lowercase-hex binding id issued by Hubbio for this
+      repository/path-scope pairing.
+    required: true
+  token:
+    description: >-
+      Binding-scoped secret used to authenticate with the doc-sync API. This
+      value is masked immediately when the action starts and is never
+      written to logs, outputs, or the step summary. Pass it from a
+      repository or organization secret of your choosing (see the example
+      workflow) — never hardcode it.
+    required: true
+  mode:
+    description: >-
+      Discovery mode: "full" discovers the entire included corpus under
+      path-scope; "incremental" diffs against a base revision.
+    required: false
+    default: 'full'
+  path-scope:
+    description: >-
+      Repo-relative directory prefix that scopes discovery (normalized to
+      end with a trailing slash). Must match the server-side binding scope;
+      the server remains authoritative over the effective scope.
+    required: true
+  include:
+    description: >-
+      Newline-separated glob patterns (relative to path-scope) of files to
+      include. Blank lines and lines starting with "#" are ignored.
+    required: false
+    default: '**/*.md'
+  exclude:
+    description: >-
+      Newline-separated glob patterns (relative to path-scope) of files to
+      exclude. Same syntax as include.
+    required: false
+    default: ''
+  validation-mode:
+    description: >-
+      "validate-only" only validates the manifest; "validate-then-submit"
+      validates and then submits the same manifest; "submit-only" submits
+      without a separate validation call.
+    required: false
+    default: 'validate-then-submit'
+  timeout-seconds:
+    description: 'Per-request timeout in seconds, integer between 1 and 300.'
+    required: false
+    default: '30'
+  base-sha:
+    description: >-
+      Override the base revision used for incremental mode. Defaults to the
+      push event's "before" SHA when empty.
+    required: false
+    default: ''
+  on-no-change:
+    description: >-
+      Behavior when incremental mode finds no changes: "skip" succeeds with
+      result=skipped and makes no network calls; "fail" fails the run.
+    required: false
+    default: 'skip'
+
+outputs:
+  result:
+    description: 'One of "validated", "submitted", "skipped".'
+  run-id:
+    description: 'Server-assigned run id for this submission, empty when not applicable.'
+  created:
+    description: 'Number of documents created (string; "0" when not applicable).'
+  updated:
+    description: 'Number of documents updated (string; "0" when not applicable).'
+  unchanged:
+    description: 'Number of documents unchanged (string; "0" when not applicable).'
+  archived:
+    description: 'Number of documents archived (string; "0" when not applicable).'
+  failed:
+    description: 'Number of documents that failed to sync (string; "0" when not applicable).'
+  drift-repaired:
+    description: 'Number of documents repaired for drift (string; "0" when not applicable).'
+  warning-count:
+    description: 'Number of non-fatal warnings returned by the server (string).'
+  file-count:
+    description: 'Number of files included in the generated manifest (string).'
+  manifest-bytes:
+    description: 'Size in bytes of the generated manifest (string).'
+  integration-version:
+    description: 'Version of the hubbiodev/doc-sync action that produced this run.'
+  resolved-action-ref:
+    description: >-
+      The action ref/repository this run resolved to (from
+      GITHUB_ACTION_REF/GITHUB_ACTION_REPOSITORY), empty when absent.
+
+runs:
+  using: 'node20'
+  main: 'src/main.js'
