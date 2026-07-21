@@ -55,7 +55,8 @@ Every error printed by this Action (`::error::...`) is a single-line, redacted, 
 |---|---|---|---|
 | `E_LIMIT_FILES` | More than 64 files in the manifest. | Corpus too large for a single manifest. | Narrow `include`/`exclude`/`path-scope`, or switch to `incremental`. See [Modes and limits](modes-and-limits.md#limits). |
 | `E_LIMIT_FILE_BYTES` | A single file's UTF-8 content exceeds 256 KiB. | A large file included. | Exclude it or split it into smaller files. |
-| `E_LIMIT_REQUEST_BYTES` | The serialized manifest exceeds 2 MiB. | Many files and/or large files combined. | Reduce the number or size of included files. |
+| `E_LIMIT_AGGREGATE_BYTES` | The corpus totals more than 2 MiB of source content. | Many files and/or large files combined. | Narrow `include`/`exclude`/`path-scope`. |
+| `E_LIMIT_REQUEST_BYTES` | The serialized manifest exceeds 12,648,448 bytes. | Content that expands heavily under JSON escaping — normally raw control characters in a source file. | Exclude the offending file; ordinary Markdown cannot reach this. |
 | `E_LIMIT_SCOPE` | A full-mode manifest's file count exceeds the 64-file server-side reconciliation cap. | Full-mode corpus too large (unreachable in the current release: `E_LIMIT_FILES` is checked first and fires at the same count). | Narrow the corpus, or switch to `incremental`. |
 
 ### Transport errors (`src/transport.js`)
@@ -66,7 +67,7 @@ Every error printed by this Action (`::error::...`) is a single-line, redacted, 
 | `E_SCOPE_REJECTED` | 403 (`Manifest scope rejected (<reason>)`) | The manifest's repo/ref/path-scope/paths don't match the binding's authorized scope. | No | See [Authentication and security — scope-rejection reasons](authentication-and-security.md#scope-rejection-reasons). |
 | `E_MANIFEST_REJECTED` | 400 | The server rejected the manifest body (schema/structural problem, e.g. an unknown key, bad field shape, or duplicate path). | No | Read the surfaced server error text (capped at 300 characters); check recent code/schema changes. |
 | `E_ENDPOINT_NOT_FOUND` | 404 | The route wasn't found at the configured `endpoint`. | No | Confirm `endpoint` includes the deployment's base path prefix if one is required, and that `binding-id` is correct. |
-| `E_REQUEST_TOO_LARGE` | 413 | The request body was rejected as too large by the server itself (distinct from the client-side 2 MiB preflight, which should normally catch this first). | No | Reduce corpus/file sizes. |
+| `E_REQUEST_TOO_LARGE` | 413 | The request body was rejected as too large by the server itself (distinct from the client-side preflight, which should normally catch this first). | No | Reduce corpus/file sizes. |
 | `E_RATE_LIMITED` | 429 | The server is rate-limiting requests. | Yes | Usually resolves automatically via retry/backoff; if persistent, reduce run frequency. |
 | `E_SERVER_ERROR` | 5xx | A server-side error. | Yes | Usually transient; if persistent, note the `requestId` and contact the doc-sync service operator. |
 | `E_REQUEST_REJECTED` | Any other non-2xx status not covered above (e.g. 401, 405, 409, 422) | An unclassified rejection. | No | Read the surfaced server error text and `requestId`; this status isn't part of the documented contract, so treat it as unexpected. |

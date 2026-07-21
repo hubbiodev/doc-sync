@@ -44,7 +44,9 @@ async function run(env) {
   log(`starting mode=${config.mode} validation-mode=${config.validationMode} repository=${context.repository} revision=${context.revision}`);
   log(
     `limits: max-files=${LIMITS.MAX_FILES} max-file-bytes=${LIMITS.MAX_FILE_BYTES} ` +
-      `max-request-bytes=${LIMITS.MAX_REQUEST_BYTES} max-full-reconciliation-scope=${LIMITS.MAX_FULL_RECONCILIATION_SCOPE}`
+      `max-aggregate-content-bytes=${LIMITS.MAX_AGGREGATE_CONTENT_BYTES} ` +
+      `max-serialized-request-bytes=${LIMITS.MAX_SERIALIZED_REQUEST_BYTES} ` +
+      `max-full-reconciliation-scope=${LIMITS.MAX_FULL_RECONCILIATION_SCOPE}`
   );
 
   // --- Step 3: discover the corpus (full) or the changeset (incremental). ---

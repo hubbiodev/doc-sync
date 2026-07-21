@@ -4,6 +4,25 @@ All notable changes to `hubbiodev/doc-sync` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.0.3 - 2026-07-21
+
+Corrects a 1.0.2 defect that made the largest supported corpus unsendable. No Action interface, manifest schema, route, authentication, or discovery changes.
+
+### Fixed
+
+- **`v1.0.2` rejected valid maximum-size manifests.** `MAX_REQUEST_BYTES` measured the *serialized* manifest but was set to 2,097,152 — the same figure the server applies to *decoded source content*. Because the body also carries paths, hashes, the revision stamp and JSON escaping, a manifest holding exactly the permitted 2 MiB of content serializes to roughly 2,098,900 bytes even when the content is plain ASCII. Preflight therefore threw `E_LIMIT_REQUEST_BYTES` before any network call, for a corpus the server would have accepted.
+
+### Changed
+
+- `LIMITS.MAX_REQUEST_BYTES` is replaced by two constants measuring the two distinct quantities:
+  - `MAX_AGGREGATE_CONTENT_BYTES` — 2,097,152 bytes of decoded UTF-8 source content, matching the server's product limit.
+  - `MAX_SERIALIZED_REQUEST_BYTES` — 12,648,448 bytes of JSON body, derived as 6x the content budget (worst-case `\u00XX` escaping of C0 control characters) plus a 64 KiB envelope allowance, so every manifest the content limit permits provably fits.
+- New hard error `E_LIMIT_AGGREGATE_BYTES` for an over-budget corpus, checked before the transport bound so an author is told which documents to trim rather than a wire size they cannot predict. Previously the Action performed no aggregate-content check at all and left it to the server.
+- `E_LIMIT_REQUEST_BYTES` now reports `limitName: 'maximum serialized request size'` and fires only on content that expands heavily under JSON escaping.
+- `preflight()` returns an additional `aggregateContentBytes` field.
+
+Consumers pinned to `v1.0.2` remain subject to the defect above and should move to `v1`.
+
 ## 1.0.2 - 2026-07-21
 
 Corpus-limit patch, coordinated with the matching server-side release. No Action interface, manifest schema, route, authentication, or behavior changes.

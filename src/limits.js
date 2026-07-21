@@ -1,19 +1,38 @@
-// Client-side preflight limits. These are kept no looser than the
-// server-enforced values (see server-contract-addendum.md) — DO NOT raise
-// them here; raising them only produces a manifest the deployed server will
-// still reject or truncate. A future server release may raise these; that is
-// a coordinated change, not a local one.
+// Client-side preflight limits, mirroring the server-enforced values (see
+// server-contract-addendum.md) — DO NOT change them here alone; raising them
+// only produces a manifest the deployed server will reject, and lowering
+// them rejects manifests the server would have accepted. Either direction is
+// a coordinated change.
 //
-// MAX_REQUEST_BYTES bounds the SERIALIZED manifest, while the server bounds
-// decoded source content at the same figure and permits a larger raw body on
-// top for JSON escaping. Content is a subset of the serialized body, so this
-// is strictly the more conservative measure — see docs/modes-and-limits.md
-// before reconciling either constant against the other.
+// CONTENT and TRANSPORT are separate axes measured over different
+// quantities, and must never be collapsed into one constant:
+//
+//   MAX_AGGREGATE_CONTENT_BYTES   decoded UTF-8 source content, summed over
+//                                 upsert entries. This is the product limit.
+//   MAX_SERIALIZED_REQUEST_BYTES  the JSON body actually put on the wire.
+//
+// The body is always larger than the content it carries — the envelope adds
+// paths, hashes and the revision stamp, and JSON escaping expands quotes,
+// backslashes and control characters. A manifest holding exactly
+// MAX_AGGREGATE_CONTENT_BYTES of plain ASCII already serializes past that
+// figure, so a transport cap set equal to the content cap would reject the
+// largest corpus the product explicitly supports.
+//
+// The transport figure is therefore derived, not guessed: worst-case JSON
+// escape expansion (6x, for C0 control characters becoming \u00XX) over the
+// whole content budget, plus a 64 KiB envelope allowance. See
+// docs/modes-and-limits.md.
+
+const JSON_MAX_ESCAPE_EXPANSION = 6;
+const ENVELOPE_ALLOWANCE_BYTES = 65536;
+const MAX_AGGREGATE_CONTENT_BYTES = 2097152; // 2 MiB
 
 export const LIMITS = {
   MAX_FILES: 64,
   MAX_FILE_BYTES: 262144, // 256 KiB, Buffer.byteLength(content, 'utf8')
-  MAX_REQUEST_BYTES: 2097152, // 2 MiB, Buffer.byteLength(JSON.stringify(manifest), 'utf8')
+  MAX_AGGREGATE_CONTENT_BYTES, // sum of Buffer.byteLength(content, 'utf8')
+  MAX_SERIALIZED_REQUEST_BYTES:
+    JSON_MAX_ESCAPE_EXPANSION * MAX_AGGREGATE_CONTENT_BYTES + ENVELOPE_ALLOWANCE_BYTES,
   MAX_FULL_RECONCILIATION_SCOPE: 64, // server-side cap on full-mode active-source reconciliation
 };
 
@@ -43,12 +62,13 @@ export class LimitError extends Error {
 /**
  * Validate an assembled manifest against the server's hard limits before
  * spending a network round-trip on it. Throws LimitError on the first
- * violation found (files count, then per-file bytes, then request bytes,
- * then full-mode reconciliation scope); returns a warnings array for
+ * violation found (files count, then per-file bytes, then aggregate
+ * content bytes, then serialized request bytes, then full-mode
+ * reconciliation scope); returns a warnings array for
  * conditions that are worth surfacing but not fatal.
  *
  * @param {{manifest: object, manifestBytes: number, entries?: unknown[]}} args
- * @returns {{fileCount: number, largestFileBytes: number, manifestBytes: number, warnings: string[]}}
+ * @returns {{fileCount: number, largestFileBytes: number, aggregateContentBytes: number, manifestBytes: number, warnings: string[]}}
  */
 export function preflight({ manifest, manifestBytes, entries }) {
   const files = Array.isArray(manifest && manifest.files) ? manifest.files : [];
@@ -69,9 +89,11 @@ export function preflight({ manifest, manifestBytes, entries }) {
   }
 
   let largestFileBytes = 0;
+  let aggregateContentBytes = 0;
   for (const file of files) {
     if (!file || file.action !== 'upsert' || typeof file.content !== 'string') continue;
     const bytes = Buffer.byteLength(file.content, 'utf8');
+    aggregateContentBytes += bytes;
     if (bytes > largestFileBytes) largestFileBytes = bytes;
     if (bytes > LIMITS.MAX_FILE_BYTES) {
       throw new LimitError({
@@ -88,20 +110,41 @@ export function preflight({ manifest, manifestBytes, entries }) {
     }
   }
 
+  // Content before transport: a corpus that is simply too large should say
+  // so in terms of the documents the author controls, not in terms of a wire
+  // size they would have to reverse-engineer the escaping rules to predict.
+  if (aggregateContentBytes > LIMITS.MAX_AGGREGATE_CONTENT_BYTES) {
+    throw new LimitError({
+      code: 'E_LIMIT_AGGREGATE_BYTES',
+      limitName: 'maximum aggregate source content',
+      measured: aggregateContentBytes,
+      supported: LIMITS.MAX_AGGREGATE_CONTENT_BYTES,
+      remediation:
+        'reduce the total size of the included corpus via include/exclude or path-scope',
+      message:
+        `Manifest exceeds maximum aggregate source content: measured ${aggregateContentBytes} bytes, ` +
+        `supported ${LIMITS.MAX_AGGREGATE_CONTENT_BYTES} bytes. ` +
+        'reduce the total size of the included corpus via include/exclude or path-scope.',
+    });
+  }
+
   const measuredManifestBytes =
     typeof manifestBytes === 'number' ? manifestBytes : Buffer.byteLength(JSON.stringify(manifest), 'utf8');
 
-  if (measuredManifestBytes > LIMITS.MAX_REQUEST_BYTES) {
+  // Only reachable when content is unusually escape-heavy — the content cap
+  // above already bounds an ordinary corpus well inside this figure.
+  if (measuredManifestBytes > LIMITS.MAX_SERIALIZED_REQUEST_BYTES) {
     throw new LimitError({
       code: 'E_LIMIT_REQUEST_BYTES',
-      limitName: 'maximum request size',
+      limitName: 'maximum serialized request size',
       measured: measuredManifestBytes,
-      supported: LIMITS.MAX_REQUEST_BYTES,
-      remediation: 'reduce the number or size of included files so the serialized manifest fits under the request-size limit',
+      supported: LIMITS.MAX_SERIALIZED_REQUEST_BYTES,
+      remediation:
+        'the included content expands heavily under JSON escaping; exclude files containing control characters, or reduce the corpus',
       message:
-        `Manifest exceeds maximum request size: measured ${measuredManifestBytes} bytes, ` +
-        `supported ${LIMITS.MAX_REQUEST_BYTES} bytes. ` +
-        'reduce the number or size of included files so the serialized manifest fits under the request-size limit.',
+        `Manifest exceeds maximum serialized request size: measured ${measuredManifestBytes} bytes, ` +
+        `supported ${LIMITS.MAX_SERIALIZED_REQUEST_BYTES} bytes. ` +
+        'the included content expands heavily under JSON escaping; exclude files containing control characters, or reduce the corpus.',
     });
   }
 
@@ -130,5 +173,5 @@ export function preflight({ manifest, manifestBytes, entries }) {
     );
   }
 
-  return { fileCount, largestFileBytes, manifestBytes: measuredManifestBytes, warnings };
+  return { fileCount, largestFileBytes, aggregateContentBytes, manifestBytes: measuredManifestBytes, warnings };
 }
