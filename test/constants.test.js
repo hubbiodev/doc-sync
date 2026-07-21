@@ -1,5 +1,10 @@
 // Repo-hygiene scan: no Hubbio-internal/production constants may leak into
-// the OSS action tree. Walks src/, action.yml, schemas/, examples/.
+// the OSS action tree. Prose leaks as readily as code, so this walks the
+// documentation alongside src/, action.yml, schemas/ and examples/.
+//
+// test/ is deliberately NOT scanned: its fixtures legitimately carry
+// synthetic 64-hex binding ids and DOC_SYNC_SECRET references, and loosening
+// those two rules enough to admit them would blunt the scan everywhere else.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,16 +26,20 @@ function walkFiles(dir) {
   return out;
 }
 
-const SCAN_ROOTS = ['src', 'action.yml', 'schemas', 'examples'].map((p) => path.join(repoRoot, p));
+const SCAN_ROOTS = ['src', 'action.yml', 'schemas', 'examples', 'docs', 'README.md', 'CHANGELOG.md'].map(
+  (p) => path.join(repoRoot, p)
+);
 
 function collectScanTargets() {
   const files = [];
+  // This file necessarily contains every needle it searches for.
+  const self = path.join(here, 'constants.test.js');
   for (const root of SCAN_ROOTS) {
     const st = statSync(root);
     if (st.isDirectory()) files.push(...walkFiles(root));
     else files.push(root);
   }
-  return files;
+  return files.filter((f) => f !== self);
 }
 
 const files = collectScanTargets();
@@ -64,10 +73,16 @@ test('constants scan: no literal 64-hex-character binding id anywhere', () => {
   assert.deepEqual(offenders, []);
 });
 
+// The Action never reads DOC_SYNC_SECRET itself — it is the caller's own
+// workflow secret. So the name may appear in prose (docs/, README), but never
+// in the code surface, where it could only be a hardcoded constant.
 test('constants scan: DOC_SYNC_SECRET only appears inside examples/, as secrets.DOC_SYNC_SECRET', () => {
   const offendersOutsideExamples = [];
   const examplesDir = path.join(repoRoot, 'examples');
+  const proseFiles = [path.join(repoRoot, 'README.md'), path.join(repoRoot, 'CHANGELOG.md')];
+  const docsDir = path.join(repoRoot, 'docs');
   for (const file of files) {
+    if (file.startsWith(docsDir) || proseFiles.includes(file)) continue;
     const content = readFileSync(file, 'utf8');
     if (!content.includes('DOC_SYNC_SECRET')) continue;
     if (!file.startsWith(examplesDir)) {

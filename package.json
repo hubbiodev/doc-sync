@@ -1,6 +1,6 @@
 {
   "name": "@hubbiodev/doc-sync",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "description": "GitHub Action that discovers, validates, and submits managed documentation to the Hubbio doc-sync API.",

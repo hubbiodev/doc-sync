@@ -41,7 +41,7 @@ The Action is a single Node.js entrypoint (`src/main.js`) that orchestrates purp
 | `discover.js` | Full-mode corpus discovery: walks `path-scope`, applies glob filters, validates path safety. |
 | `changes.js` | Incremental-mode change/rename detection via `git diff --name-status`. |
 | `manifest.js` | Assembles the schema-v1 manifest and computes the content-derived idempotency key. |
-| `limits.js` | Client-side preflight against server-enforced limits (files, bytes, request size, full-mode scope). |
+| `limits.js` | Client-side preflight against server-enforced limits (file count, per-file bytes, aggregate source content, serialized request size, full-mode scope). |
 | `transport.js` | HTTP client for the validate/submit routes: headers, retries, error classification. |
 | `redact.js` | Single choke point for secret registration/scrubbing across logs, errors, and summaries. |
 | `outputs.js` | Writes `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY`. |
