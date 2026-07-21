@@ -59,7 +59,7 @@ function assertManifestMatchesSchema(manifest) {
   assert.ok(['full', 'incremental'].includes(manifest.mode));
 
   assert.ok(Array.isArray(manifest.files));
-  assert.ok(manifest.files.length <= 16, 'files max 16');
+  assert.ok(manifest.files.length <= LIMITS.MAX_FILES, 'files within MAX_FILES');
 
   const seenPaths = new Set();
   for (const file of manifest.files) {
@@ -172,7 +172,7 @@ test('compatibility: schema declares additionalProperties:false at every relevan
 
 test('compatibility: schema.properties.files.maxItems matches LIMITS.MAX_FILES', () => {
   assert.equal(schema.properties.files.maxItems, LIMITS.MAX_FILES);
-  assert.equal(schema.properties.files.maxItems, 16);
+  assert.equal(schema.properties.files.maxItems, 64);
 });
 
 test('compatibility: schema.properties.schemaVersion.const is the number 1', () => {

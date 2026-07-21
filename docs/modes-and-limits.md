@@ -6,7 +6,7 @@
 
 - **Absence is the deletion signal.** The server performs authoritative reconciliation: any in-scope, previously-active source *not* listed in a full-mode manifest is archived. There is no way to omit an unchanged file "to save space" in full mode — omitting it gets it archived.
 - **`delete` entries are never valid in full mode.** The manifest builder only emits `upsert` entries when `mode: full`.
-- **Full mode refuses chunking.** The entire included corpus must fit in one manifest; there's no multi-request pagination. A corpus of more than 16 files is a hard `E_LIMIT_FILES` error (see [Limits](#limits) below) — narrow `include`/`exclude`/`path-scope`, or switch to `incremental`, until larger-corpus support ships (see below).
+- **Full mode refuses chunking.** The entire included corpus must fit in one manifest; there's no multi-request pagination. A corpus of more than 64 files is a hard `E_LIMIT_FILES` error (see [Limits](#limits) below) — narrow `include`/`exclude`/`path-scope`, or switch to `incremental`, until larger-corpus support ships (see below).
 - **Empty corpus is an error, not a no-op.** If no file under `path-scope` matches `include`/not-`exclude`, discovery throws `E_EMPTY_CORPUS` — full mode requires at least one included file.
 
 ## `incremental` mode
@@ -42,14 +42,14 @@ Client-side preflight (`src/limits.js`) mirrors the server-enforced values exact
 
 | Limit | Value | Enforcement |
 |---|---|---|
-| Max files per manifest | 16 | Hard error `E_LIMIT_FILES` if exceeded. |
+| Max files per manifest | 64 | Hard error `E_LIMIT_FILES` if exceeded. |
 | Max file size | 262,144 bytes (256 KiB), `Buffer.byteLength(content, 'utf8')` | Hard error `E_LIMIT_FILE_BYTES` on the first offending file. |
-| Max request size | 1,048,576 bytes (1 MiB), `Buffer.byteLength(JSON.stringify(manifest), 'utf8')` | Hard error `E_LIMIT_REQUEST_BYTES`. |
-| Max full-mode reconciliation scope | 64 files | Hard error `E_LIMIT_SCOPE` if a **full-mode** manifest's file count exceeds this (independent of, and tighter in intent than, the 16-file manifest cap in the current release — see note below). A full-mode manifest whose file count exceeds 75% of this threshold (48 files) produces a non-fatal warning instead. |
+| Max request size | 2,097,152 bytes (2 MiB), `Buffer.byteLength(JSON.stringify(manifest), 'utf8')` | Hard error `E_LIMIT_REQUEST_BYTES`. |
+| Max full-mode reconciliation scope | 64 files | Hard error `E_LIMIT_SCOPE` if a **full-mode** manifest's file count exceeds this. A full-mode manifest whose file count exceeds 75% of this threshold (48 files) produces a non-fatal warning instead — see note below. |
 
 Every limit error is a typed `LimitError` carrying `code`, `limitName`, `measured`, `supported`, and a `remediation` string — safe to log and surface verbatim (see [Troubleshooting](troubleshooting.md#limit-errors)).
 
-> **Note on the 16-file and 64-file limits**: in the current release, the 16-file manifest cap (`E_LIMIT_FILES`) is reached before the 64-file full-mode reconciliation cap ever could be, since every manifest — full or incremental — is capped at 16 files. The 64-file constant exists because the server's full-mode reconciliation engine has its own independent scope cap; the client-side warning threshold is preemptive groundwork for a **planned server-side capability** to support larger corpora (raising the manifest file cap toward, or up to, that reconciliation scope). Support for corpora larger than 16 files requires a coordinated server-side change and is not available today — do not attempt to work around the 16-file limit locally, since a larger manifest will still be rejected or truncated by the deployed server.
+> **Note on the manifest cap and the reconciliation scope**: both are 64, and the manifest cap is checked first, so `E_LIMIT_SCOPE` cannot currently be reached through `preflight()` — a manifest large enough to trip it has already tripped `E_LIMIT_FILES`. The branch is retained deliberately so it stays correct if a later release raises the manifest cap above the reconciliation scope. The approaching-cap **warning** at more than 48 full-mode files is reachable and does fire: a full-mode corpus in the 49–64 range still succeeds, but warns that it is close to the server's reconciliation ceiling. Support for corpora larger than 64 files requires a coordinated server-side change — do not raise these constants locally, since a larger manifest will still be rejected by the deployed server.
 
 ### Preflight error format
 

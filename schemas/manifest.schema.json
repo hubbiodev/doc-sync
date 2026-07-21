@@ -71,7 +71,7 @@
     },
     "files": {
       "type": "array",
-      "maxItems": 16,
+      "maxItems": 64,
       "description": "Duplicate `path` values anywhere in this array — across upsert and delete entries alike — cause the server to reject the WHOLE manifest with HTTP 400, not just the offending entry.",
       "items": {
         "oneOf": [
