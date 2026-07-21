@@ -6,7 +6,7 @@
 
 - **Absence is the deletion signal.** The server performs authoritative reconciliation: any in-scope, previously-active source *not* listed in a full-mode manifest is archived. There is no way to omit an unchanged file "to save space" in full mode — omitting it gets it archived.
 - **`delete` entries are never valid in full mode.** The manifest builder only emits `upsert` entries when `mode: full`.
-- **Full mode refuses chunking.** The entire included corpus must fit in one manifest; there's no multi-request pagination. A corpus of more than 16 files is a hard `E_LIMIT_FILES` error (see [Limits](#limits) below) — narrow `include`/`exclude`/`path-scope`, or switch to `incremental`, until larger-corpus support ships (see below).
+- **Full mode refuses chunking.** The entire included corpus must fit in one manifest; there's no multi-request pagination. A corpus of more than 64 files is a hard `E_LIMIT_FILES` error (see [Limits](#limits) below) — narrow `include`/`exclude`/`path-scope`, or switch to `incremental`, until larger-corpus support ships (see below).
 - **Empty corpus is an error, not a no-op.** If no file under `path-scope` matches `include`/not-`exclude`, discovery throws `E_EMPTY_CORPUS` — full mode requires at least one included file.
 
 ## `incremental` mode

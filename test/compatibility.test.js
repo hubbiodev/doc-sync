@@ -59,7 +59,7 @@ function assertManifestMatchesSchema(manifest) {
   assert.ok(['full', 'incremental'].includes(manifest.mode));
 
   assert.ok(Array.isArray(manifest.files));
-  assert.ok(manifest.files.length <= 16, 'files max 16');
+  assert.ok(manifest.files.length <= LIMITS.MAX_FILES, 'files within MAX_FILES');
 
   const seenPaths = new Set();
   for (const file of manifest.files) {

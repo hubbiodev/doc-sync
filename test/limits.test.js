@@ -102,6 +102,33 @@ test('preflight: oversized serialized manifest -> E_LIMIT_REQUEST_BYTES', () => 
   );
 });
 
+// Limit messages are surfaced verbatim to users, so every threshold they
+// quote must be interpolated from LIMITS rather than written out by hand —
+// a hardcoded unit silently goes stale the next time a limit moves.
+test('preflight: limit messages quote the live limit and hardcode no unit that could drift', () => {
+  const cases = [
+    () => preflight({ manifest: { mode: 'incremental', files: [] }, manifestBytes: LIMITS.MAX_REQUEST_BYTES + 1 }),
+    () => preflight({ manifest: { mode: 'incremental', files: Array.from({ length: LIMITS.MAX_FILES + 1 }, (_, i) => upsertFile(`docs/handbook/f${i}.md`)) }, manifestBytes: 100 }),
+    () => preflight({ manifest: { mode: 'incremental', files: [upsertFile('docs/handbook/big.md', 'a'.repeat(LIMITS.MAX_FILE_BYTES + 1))] }, manifestBytes: 100 }),
+  ];
+
+  for (const run of cases) {
+    assert.throws(run, (err) => {
+      assert.ok(err instanceof LimitError);
+      assert.ok(
+        err.message.includes(String(err.supported)),
+        `message should quote the live limit ${err.supported}: ${err.message}`
+      );
+      assert.doesNotMatch(
+        err.message,
+        /\d+\s*(MiB|KiB|MB|KB)/,
+        `message should not hardcode a unit that can drift: ${err.message}`
+      );
+      return true;
+    });
+  }
+});
+
 test('preflight: warnings array is empty on a small, well-under-limits full-mode manifest', () => {
   const files = Array.from({ length: 3 }, (_, i) => upsertFile(`docs/handbook/f${i}.md`));
   const manifest = { mode: 'full', files };

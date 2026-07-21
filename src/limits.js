@@ -76,7 +76,7 @@ export function preflight({ manifest, manifestBytes, entries }) {
         remediation: `exclude "${file.path}" or split it into smaller files`,
         message:
           `File "${file.path}" exceeds maximum file size: measured ${bytes} bytes, ` +
-          `supported ${LIMITS.MAX_FILE_BYTES} bytes (256 KiB). ` +
+          `supported ${LIMITS.MAX_FILE_BYTES} bytes. ` +
           `exclude "${file.path}" or split it into smaller files.`,
       });
     }
@@ -94,7 +94,7 @@ export function preflight({ manifest, manifestBytes, entries }) {
       remediation: 'reduce the number or size of included files so the serialized manifest fits under the request-size limit',
       message:
         `Manifest exceeds maximum request size: measured ${measuredManifestBytes} bytes, ` +
-        `supported ${LIMITS.MAX_REQUEST_BYTES} bytes (1 MiB). ` +
+        `supported ${LIMITS.MAX_REQUEST_BYTES} bytes. ` +
         'reduce the number or size of included files so the serialized manifest fits under the request-size limit.',
     });
   }

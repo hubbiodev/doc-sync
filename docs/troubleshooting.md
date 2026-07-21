@@ -53,10 +53,10 @@ Every error printed by this Action (`::error::...`) is a single-line, redacted, 
 
 | Code | Means | Common causes | Fix |
 |---|---|---|---|
-| `E_LIMIT_FILES` | More than 16 files in the manifest. | Corpus too large for a single manifest. | Narrow `include`/`exclude`/`path-scope`, or switch to `incremental`. See [Modes and limits](modes-and-limits.md#limits). |
+| `E_LIMIT_FILES` | More than 64 files in the manifest. | Corpus too large for a single manifest. | Narrow `include`/`exclude`/`path-scope`, or switch to `incremental`. See [Modes and limits](modes-and-limits.md#limits). |
 | `E_LIMIT_FILE_BYTES` | A single file's UTF-8 content exceeds 256 KiB. | A large file included. | Exclude it or split it into smaller files. |
 | `E_LIMIT_REQUEST_BYTES` | The serialized manifest exceeds 2 MiB. | Many files and/or large files combined. | Reduce the number or size of included files. |
-| `E_LIMIT_SCOPE` | A full-mode manifest's file count exceeds the 64-file server-side reconciliation cap. | Full-mode corpus too large (also hits `E_LIMIT_FILES` first at 16 in the current release). | Narrow the corpus, or switch to `incremental`. |
+| `E_LIMIT_SCOPE` | A full-mode manifest's file count exceeds the 64-file server-side reconciliation cap. | Full-mode corpus too large (unreachable in the current release: `E_LIMIT_FILES` is checked first and fires at the same count). | Narrow the corpus, or switch to `incremental`. |
 
 ### Transport errors (`src/transport.js`)
 
