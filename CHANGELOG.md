@@ -10,7 +10,7 @@ Corrects a 1.0.2 defect that made the largest supported corpus unsendable. No Ac
 
 ### Fixed
 
-- **`v1.0.2` rejected valid maximum-size manifests.** `MAX_REQUEST_BYTES` measured the *serialized* manifest but was set to 2,097,152 — the same figure the server applies to *decoded source content*. Because the body also carries paths, hashes, the revision stamp and JSON escaping, a manifest holding exactly the permitted 2 MiB of content serializes to roughly 2,098,900 bytes even when the content is plain ASCII. Preflight therefore threw `E_LIMIT_REQUEST_BYTES` before any network call, for a corpus the server would have accepted.
+- **`v1.0.2` rejected valid maximum-size manifests.** `MAX_REQUEST_BYTES` measured the *serialized* manifest but was set to 2,097,152 — the same figure the server applies to *decoded source content*. Because the body also carries paths, hashes, the revision stamp and JSON escaping, a manifest holding exactly the permitted 2 MiB of content serializes to 2,098,636 bytes even when the content is plain ASCII. Preflight therefore threw `E_LIMIT_REQUEST_BYTES` before any network call, for a corpus the server would have accepted.
 
 ### Changed
 
@@ -18,7 +18,7 @@ Corrects a 1.0.2 defect that made the largest supported corpus unsendable. No Ac
   - `MAX_AGGREGATE_CONTENT_BYTES` — 2,097,152 bytes of decoded UTF-8 source content, matching the server's product limit.
   - `MAX_SERIALIZED_REQUEST_BYTES` — 12,648,448 bytes of JSON body, derived as 6x the content budget (worst-case `\u00XX` escaping of C0 control characters) plus a 64 KiB envelope allowance, so every manifest the content limit permits provably fits.
 - New hard error `E_LIMIT_AGGREGATE_BYTES` for an over-budget corpus, checked before the transport bound so an author is told which documents to trim rather than a wire size they cannot predict. Previously the Action performed no aggregate-content check at all and left it to the server.
-- `E_LIMIT_REQUEST_BYTES` now reports `limitName: 'maximum serialized request size'` and fires only on content that expands heavily under JSON escaping.
+- `E_LIMIT_REQUEST_BYTES` now reports `limitName: 'maximum serialized request size'`. The aggregate bound makes it unreachable for any manifest the Action builds; it is retained as defence in depth because `preflight()` is exported.
 - `preflight()` returns an additional `aggregateContentBytes` field.
 
 Consumers pinned to `v1.0.2` remain subject to the defect above and should move to `v1`.

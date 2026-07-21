@@ -109,6 +109,7 @@ async function run(env) {
 
   log(
     `preflight ok: files=${preflightResult.fileCount} largest-file-bytes=${preflightResult.largestFileBytes} ` +
+      `aggregate-content-bytes=${preflightResult.aggregateContentBytes} ` +
       `manifest-bytes=${preflightResult.manifestBytes} mode=${config.mode} revision=${context.revision} ` +
       `integration-version=${integrationVersion}`
   );

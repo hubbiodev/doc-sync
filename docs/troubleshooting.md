@@ -56,7 +56,7 @@ Every error printed by this Action (`::error::...`) is a single-line, redacted, 
 | `E_LIMIT_FILES` | More than 64 files in the manifest. | Corpus too large for a single manifest. | Narrow `include`/`exclude`/`path-scope`, or switch to `incremental`. See [Modes and limits](modes-and-limits.md#limits). |
 | `E_LIMIT_FILE_BYTES` | A single file's UTF-8 content exceeds 256 KiB. | A large file included. | Exclude it or split it into smaller files. |
 | `E_LIMIT_AGGREGATE_BYTES` | The corpus totals more than 2 MiB of source content. | Many files and/or large files combined. | Narrow `include`/`exclude`/`path-scope`. |
-| `E_LIMIT_REQUEST_BYTES` | The serialized manifest exceeds 12,648,448 bytes. | Content that expands heavily under JSON escaping — normally raw control characters in a source file. | Exclude the offending file; ordinary Markdown cannot reach this. |
+| `E_LIMIT_REQUEST_BYTES` | The serialized manifest exceeds 12,648,448 bytes. | Not reachable from a corpus this Action discovers — the aggregate-content bound is stricter. Only a manifest assembled outside the Action can trip it. | Reduce the corpus; check for raw control characters, which expand sixfold under JSON escaping. |
 | `E_LIMIT_SCOPE` | A full-mode manifest's file count exceeds the 64-file server-side reconciliation cap. | Full-mode corpus too large (unreachable in the current release: `E_LIMIT_FILES` is checked first and fires at the same count). | Narrow the corpus, or switch to `incremental`. |
 
 ### Transport errors (`src/transport.js`)

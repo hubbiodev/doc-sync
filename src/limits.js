@@ -1,8 +1,8 @@
-// Client-side preflight limits, mirroring the server-enforced values (see
-// server-contract-addendum.md) — DO NOT change them here alone; raising them
-// only produces a manifest the deployed server will reject, and lowering
-// them rejects manifests the server would have accepted. Either direction is
-// a coordinated change.
+// Client-side preflight limits, mirroring the server-enforced values — DO
+// NOT change them here alone; raising them only produces a manifest the
+// deployed server will reject, and lowering them rejects manifests the
+// server would have accepted. Either direction is a coordinated change,
+// released together with the matching server version.
 //
 // CONTENT and TRANSPORT are separate axes measured over different
 // quantities, and must never be collapsed into one constant:
@@ -20,8 +20,9 @@
 //
 // The transport figure is therefore derived, not guessed: worst-case JSON
 // escape expansion (6x, for C0 control characters becoming \u00XX) over the
-// whole content budget, plus a 64 KiB envelope allowance. See
-// docs/modes-and-limits.md.
+// whole content budget, plus a 64 KiB envelope allowance. The server's raw
+// body cap is set to this same figure, so preflight stays no looser than
+// the server on this axis. See docs/modes-and-limits.md.
 
 const JSON_MAX_ESCAPE_EXPANSION = 6;
 const ENVELOPE_ALLOWANCE_BYTES = 65536;
@@ -131,8 +132,11 @@ export function preflight({ manifest, manifestBytes, entries }) {
   const measuredManifestBytes =
     typeof manifestBytes === 'number' ? manifestBytes : Buffer.byteLength(JSON.stringify(manifest), 'utf8');
 
-  // Only reachable when content is unusually escape-heavy — the content cap
-  // above already bounds an ordinary corpus well inside this figure.
+  // Defence in depth. For any manifest this Action builds, the aggregate
+  // check above already guarantees this bound holds: worst-case expansion
+  // over the whole content budget plus the largest possible envelope still
+  // lands under it. It stays because preflight() is exported and can be
+  // handed a manifest assembled elsewhere.
   if (measuredManifestBytes > LIMITS.MAX_SERIALIZED_REQUEST_BYTES) {
     throw new LimitError({
       code: 'E_LIMIT_REQUEST_BYTES',
