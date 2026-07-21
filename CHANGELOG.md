@@ -21,7 +21,7 @@ Corrects a 1.0.2 defect that made the largest supported corpus unsendable. No Ac
 - `E_LIMIT_REQUEST_BYTES` now reports `limitName: 'maximum serialized request size'`. The aggregate bound makes it unreachable for any manifest the Action builds; it is retained as defence in depth because `preflight()` is exported.
 - `preflight()` returns an additional `aggregateContentBytes` field.
 
-Consumers pinned to `v1.0.2` remain subject to the defect above and should move to `v1`.
+Consumers pinned to `v1.0.2` remain subject to the defect above and should repin to `v1.0.3`. Prefer the immutable tag over the floating `v1`, so an upgrade is a reviewed change rather than something that arrives on its own.
 
 ## 1.0.2 - 2026-07-21
 
