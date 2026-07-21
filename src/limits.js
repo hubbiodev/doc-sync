@@ -1,8 +1,14 @@
-// Client-side preflight limits. These mirror server-enforced values exactly
-// (see server-contract-addendum.md) — DO NOT raise them here; raising them
-// only produces a manifest the deployed server will still reject or
-// truncate. A future server release may raise these; that is a coordinated
-// change, not a local one.
+// Client-side preflight limits. These are kept no looser than the
+// server-enforced values (see server-contract-addendum.md) — DO NOT raise
+// them here; raising them only produces a manifest the deployed server will
+// still reject or truncate. A future server release may raise these; that is
+// a coordinated change, not a local one.
+//
+// MAX_REQUEST_BYTES bounds the SERIALIZED manifest, while the server bounds
+// decoded source content at the same figure and permits a larger raw body on
+// top for JSON escaping. Content is a subset of the serialized body, so this
+// is strictly the more conservative measure — see docs/modes-and-limits.md
+// before reconciling either constant against the other.
 
 export const LIMITS = {
   MAX_FILES: 64,

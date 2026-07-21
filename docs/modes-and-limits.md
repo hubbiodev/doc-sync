@@ -38,7 +38,7 @@ This check only applies to `incremental` mode — `full` mode's "no change" case
 
 ## Limits
 
-Client-side preflight (`src/limits.js`) mirrors the server-enforced values exactly and rejects an over-limit manifest **before** spending a network round-trip on it:
+Client-side preflight (`src/limits.js`) rejects an over-limit manifest **before** spending a network round-trip on it. It is deliberately no looser than the server on any axis, but the two do not measure identically: `MAX_REQUEST_BYTES` bounds the **serialized** manifest (`JSON.stringify`), whereas the server bounds decoded source **content** at the same 2 MiB and allows a larger raw body on top for JSON escaping and envelope overhead. Since content is a subset of the serialized body, a manifest that passes preflight always passes the server's content bound — the client is strictly the more conservative of the two, which is the safe direction. Do not "correct" one constant to match the other without checking which quantity each one measures.
 
 | Limit | Value | Enforcement |
 |---|---|---|
