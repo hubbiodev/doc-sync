@@ -7,14 +7,14 @@ function upsertFile(path, content = '# x') {
 }
 
 test('LIMITS: exact numeric values (fails on any drift from the server contract)', () => {
-  assert.equal(LIMITS.MAX_FILES, 16);
+  assert.equal(LIMITS.MAX_FILES, 64);
   assert.equal(LIMITS.MAX_FILE_BYTES, 262144);
-  assert.equal(LIMITS.MAX_REQUEST_BYTES, 1048576);
+  assert.equal(LIMITS.MAX_REQUEST_BYTES, 2097152);
   assert.equal(LIMITS.MAX_FULL_RECONCILIATION_SCOPE, 64);
 });
 
-test('preflight: more than 16 files -> E_LIMIT_FILES', () => {
-  const files = Array.from({ length: 17 }, (_, i) => upsertFile(`docs/handbook/f${i}.md`));
+test('preflight: more than 64 files -> E_LIMIT_FILES', () => {
+  const files = Array.from({ length: 65 }, (_, i) => upsertFile(`docs/handbook/f${i}.md`));
   const manifest = { mode: 'incremental', files };
   assert.throws(
     () => preflight({ manifest, manifestBytes: 100 }),
@@ -22,7 +22,7 @@ test('preflight: more than 16 files -> E_LIMIT_FILES', () => {
       assert.ok(err instanceof LimitError);
       assert.equal(err.code, 'E_LIMIT_FILES');
       assert.equal(err.limitName, 'maximum files per manifest');
-      assert.equal(err.measured, 17);
+      assert.equal(err.measured, 65);
       assert.equal(err.supported, LIMITS.MAX_FILES);
       assert.ok(err.remediation && err.remediation.length > 0);
       return true;
@@ -30,11 +30,42 @@ test('preflight: more than 16 files -> E_LIMIT_FILES', () => {
   );
 });
 
-test('preflight: exactly 16 files does not throw E_LIMIT_FILES', () => {
-  const files = Array.from({ length: 16 }, (_, i) => upsertFile(`docs/handbook/f${i}.md`));
+test('preflight: exactly 64 files does not throw E_LIMIT_FILES', () => {
+  const files = Array.from({ length: 64 }, (_, i) => upsertFile(`docs/handbook/f${i}.md`));
   const manifest = { mode: 'incremental', files };
   const result = preflight({ manifest, manifestBytes: 100 });
-  assert.equal(result.fileCount, 16);
+  assert.equal(result.fileCount, 64);
+});
+
+test('preflight: exactly MAX_REQUEST_BYTES does not throw E_LIMIT_REQUEST_BYTES', () => {
+  const manifest = { mode: 'incremental', files: [upsertFile('docs/handbook/a.md')] };
+  const result = preflight({ manifest, manifestBytes: LIMITS.MAX_REQUEST_BYTES });
+  assert.equal(result.manifestBytes, LIMITS.MAX_REQUEST_BYTES);
+});
+
+test('preflight: a file of exactly MAX_FILE_BYTES does not throw E_LIMIT_FILE_BYTES', () => {
+  const exact = 'a'.repeat(LIMITS.MAX_FILE_BYTES);
+  const manifest = { mode: 'incremental', files: [upsertFile('docs/handbook/exact.md', exact)] };
+  const result = preflight({ manifest, manifestBytes: LIMITS.MAX_FILE_BYTES + 200 });
+  assert.equal(result.largestFileBytes, LIMITS.MAX_FILE_BYTES);
+});
+
+// Multibyte content must be measured in UTF-8 bytes, not UTF-16 code units:
+// a string of MAX_FILE_BYTES/2 + 1 two-byte characters is under the cap by
+// `.length` but over it by `Buffer.byteLength`, and must be rejected.
+test('preflight: per-file size is counted in UTF-8 bytes, not string length', () => {
+  const multibyte = 'é'.repeat(LIMITS.MAX_FILE_BYTES / 2 + 1);
+  assert.ok(multibyte.length < LIMITS.MAX_FILE_BYTES, 'precondition: under the cap by .length');
+  const manifest = { mode: 'incremental', files: [upsertFile('docs/handbook/utf8.md', multibyte)] };
+  assert.throws(
+    () => preflight({ manifest, manifestBytes: 100 }),
+    (err) => {
+      assert.ok(err instanceof LimitError);
+      assert.equal(err.code, 'E_LIMIT_FILE_BYTES');
+      assert.equal(err.measured, Buffer.byteLength(multibyte, 'utf8'));
+      return true;
+    }
+  );
 });
 
 test('preflight: oversized single file content -> E_LIMIT_FILE_BYTES naming the path', () => {
@@ -78,36 +109,36 @@ test('preflight: warnings array is empty on a small, well-under-limits full-mode
   assert.deepEqual(result.warnings, []);
 });
 
-// --- KNOWN LIMITATION -----------------------------------------------------
-//
-// TODO(worker5): architecture-spec.md and server-contract-addendum.md both
-// describe LIMITS.MAX_FULL_RECONCILIATION_SCOPE (64) as a distinct,
-// independently-reachable full-mode check (E_LIMIT_SCOPE), with a warning
-// at >48 files (SCOPE_WARN_THRESHOLD = 64 * 0.75). But in src/limits.js the
-// `fileCount > LIMITS.MAX_FILES` (16) check runs FIRST and unconditionally
-// (lines ~51-63), before the full-mode scope check (lines ~105-118) and the
-// warning (lines ~120-125) are ever reached. Since MAX_FILES (16) is smaller
-// than MAX_FULL_RECONCILIATION_SCOPE (64) and its warn threshold (48), any
-// manifest with fileCount > 16 already throws E_LIMIT_FILES — the
-// E_LIMIT_SCOPE branch and the >48-file warning are therefore dead code
-// under the CURRENT limit values. This is plausibly intentional
-// forward-compatible dead code (the code comments note "support for larger
-// corpora arrives in a later server release", i.e. MAX_FILES is expected to
-// rise above 64 eventually) rather than a functional bug, but it means
-// E_LIMIT_SCOPE and the approaching-cap warning cannot be exercised via
-// preflight() today. This test documents CURRENT behavior only (E_LIMIT_FILES
-// wins) rather than asserting the spec's described E_LIMIT_SCOPE/warning
-// behavior, which is unreachable as shipped. Reported to the coordinator —
-// not fixed here (read-only integration).
-test('preflight: [KNOWN LIMITATION] full-mode file counts above 64 hit E_LIMIT_FILES, not E_LIMIT_SCOPE, because MAX_FILES (16) is smaller and checked first', () => {
+// MAX_FILES and MAX_FULL_RECONCILIATION_SCOPE are now both 64, and the
+// `fileCount > MAX_FILES` check runs first, so E_LIMIT_SCOPE remains
+// unreachable via preflight(): any count that would trip it has already
+// tripped E_LIMIT_FILES. The branch is retained deliberately — it stays
+// correct if a later release raises MAX_FILES above the reconciliation
+// scope. What DID become reachable with MAX_FILES at 64 is the
+// approaching-cap warning at >48 full-mode files, exercised below.
+test('preflight: full-mode counts above the cap report E_LIMIT_FILES; E_LIMIT_SCOPE stays unreachable while MAX_FILES <= MAX_FULL_RECONCILIATION_SCOPE', () => {
   const files = Array.from({ length: 65 }, (_, i) => upsertFile(`docs/handbook/f${i}.md`));
   const manifest = { mode: 'full', files };
   assert.throws(
     () => preflight({ manifest, manifestBytes: 100 }),
     (err) => {
       assert.ok(err instanceof LimitError);
-      assert.equal(err.code, 'E_LIMIT_FILES', 'E_LIMIT_SCOPE is unreachable while MAX_FILES < MAX_FULL_RECONCILIATION_SCOPE');
+      assert.equal(err.code, 'E_LIMIT_FILES');
       return true;
     }
   );
+});
+
+test('preflight: a full-mode manifest above 75% of the reconciliation scope warns without failing', () => {
+  const files = Array.from({ length: 49 }, (_, i) => upsertFile(`docs/handbook/f${i}.md`));
+  const result = preflight({ manifest: { mode: 'full', files }, manifestBytes: 500 });
+  assert.equal(result.fileCount, 49);
+  assert.equal(result.warnings.length, 1);
+  assert.match(result.warnings[0], /approaching the server-side reconciliation cap of 64/);
+});
+
+test('preflight: an incremental manifest above 75% of the reconciliation scope does not warn', () => {
+  const files = Array.from({ length: 49 }, (_, i) => upsertFile(`docs/handbook/f${i}.md`));
+  const result = preflight({ manifest: { mode: 'incremental', files }, manifestBytes: 500 });
+  assert.deepEqual(result.warnings, []);
 });

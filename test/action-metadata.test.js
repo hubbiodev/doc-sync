@@ -54,8 +54,8 @@ test('action.yml: runs on node24 with main src/main.js', () => {
   assert.equal(actionYml.runs.main, 'src/main.js');
 });
 
-test('release consistency: package version is 1.0.1 and engines require node >= 24', () => {
-  assert.equal(pkg.version, '1.0.1');
+test('release consistency: package version is 1.0.2 and engines require node >= 24', () => {
+  assert.equal(pkg.version, '1.0.2');
   assert.equal(pkg.engines.node, '>=24');
 });
 

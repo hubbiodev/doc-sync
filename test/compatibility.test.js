@@ -172,7 +172,7 @@ test('compatibility: schema declares additionalProperties:false at every relevan
 
 test('compatibility: schema.properties.files.maxItems matches LIMITS.MAX_FILES', () => {
   assert.equal(schema.properties.files.maxItems, LIMITS.MAX_FILES);
-  assert.equal(schema.properties.files.maxItems, 16);
+  assert.equal(schema.properties.files.maxItems, 64);
 });
 
 test('compatibility: schema.properties.schemaVersion.const is the number 1', () => {

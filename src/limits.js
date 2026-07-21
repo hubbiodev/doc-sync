@@ -5,9 +5,9 @@
 // change, not a local one.
 
 export const LIMITS = {
-  MAX_FILES: 16,
+  MAX_FILES: 64,
   MAX_FILE_BYTES: 262144, // 256 KiB, Buffer.byteLength(content, 'utf8')
-  MAX_REQUEST_BYTES: 1048576, // 1 MiB, Buffer.byteLength(JSON.stringify(manifest), 'utf8')
+  MAX_REQUEST_BYTES: 2097152, // 2 MiB, Buffer.byteLength(JSON.stringify(manifest), 'utf8')
   MAX_FULL_RECONCILIATION_SCOPE: 64, // server-side cap on full-mode active-source reconciliation
 };
 

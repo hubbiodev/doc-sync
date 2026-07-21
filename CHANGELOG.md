@@ -4,6 +4,21 @@ All notable changes to `hubbiodev/doc-sync` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.0.2 - 2026-07-21
+
+Corpus-limit patch, coordinated with the matching server-side release. No Action interface, manifest schema, route, authentication, or behavior changes.
+
+### Changed
+
+- `LIMITS.MAX_FILES` raised from 16 to 64.
+- `LIMITS.MAX_REQUEST_BYTES` raised from 1,048,576 (1 MiB) to 2,097,152 (2 MiB).
+
+`MAX_FILE_BYTES` (256 KiB) and `MAX_FULL_RECONCILIATION_SCOPE` (64) are unchanged — both already matched the new server contract.
+
+Because the manifest cap now equals the full-mode reconciliation scope, `E_LIMIT_SCOPE` remains unreachable through `preflight()` (`E_LIMIT_FILES` is checked first and fires at the same count). The branch is retained so it stays correct if a later release raises the manifest cap above the reconciliation scope. The approaching-cap warning at more than 48 full-mode files is now reachable and does fire.
+
+Inputs, outputs, default validation mode, manifest schema (v1), routes, header names, idempotency semantics, discovery, rename/delete behavior, glob semantics, retry behavior, and token redaction are all unchanged from 1.0.1. This release only widens what a client will accept before contacting the server; a manifest that was valid under 1.0.1 remains valid. Consumers pinned to `v1.0.1` keep the old caps; `v1` now resolves to this release.
+
 ## 1.0.1 - 2026-07-18
 
 Node.js 24 runtime patch. No Action interface, manifest, schema, limit, or behavior changes.
